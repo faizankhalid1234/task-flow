@@ -18,10 +18,34 @@ document.querySelector('#app').innerHTML = `
             </div>
           </div>
           <div class="flex items-center gap-4">
+            <button
+              id="sound-toggle-btn"
+              onclick="togglePartySound()"
+              class="px-3 py-2 rounded-xl bg-white/10 text-white border border-white/20 hover:bg-white/20 transition-all text-xs font-semibold"
+              title="Toggle party sound"
+            >
+              🔊 Sound On
+            </button>
             <div class="bg-white/10 rounded-full px-4 py-2 flex items-center gap-3">
               <span class="text-pending-500">⏳ <span id="pending-count">0</span></span>
               <span class="text-gray-600">|</span>
+              <span class="text-primary-500">🚀 <span id="progress-count">0</span></span>
+              <span class="text-gray-600">|</span>
               <span class="text-completed-500">✓ <span id="completed-count">0</span></span>
+            </div>
+            <div class="flex items-center gap-2">
+              <button
+                onclick="completeAllTasks()"
+                class="px-4 py-2 rounded-xl bg-completed-500/20 text-completed-500 border border-completed-500/30 hover:bg-completed-500/30 transition-all text-sm font-semibold"
+              >
+                Complete All
+              </button>
+              <button
+                onclick="deleteMyRecords()"
+                class="px-4 py-2 rounded-xl bg-red-500/20 text-red-300 border border-red-400/30 hover:bg-red-500/30 transition-all text-sm font-semibold"
+              >
+                Delete Records
+              </button>
             </div>
           </div>
         </div>
@@ -66,10 +90,11 @@ document.querySelector('#app').innerHTML = `
                       <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"/>
                     </svg>
                     <p class="text-sm text-gray-400"><span class="font-semibold">Click to upload</span></p>
-                    <p class="text-xs text-gray-500 mt-1">Max 5MB</p>
+                    <p class="text-xs text-gray-500 mt-1">Any image size supported</p>
                   </div>
                 </label>
                 <div id="file-preview" class="hidden mt-2">
+                  <img id="file-preview-image" class="hidden w-full h-28 object-cover rounded-lg border border-white/10 mb-2" alt="Selected preview" />
                   <div class="flex items-center gap-2 bg-white/10 rounded-lg p-2">
                     <svg class="w-5 h-5 text-cyan-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                       <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.172 7l-6.586 6.586a2 2 0 102.828 2.828l6.414-6.586a4 4 0 00-5.656-5.656l-6.415 6.585a6 6 0 108.486 8.486L20.5 13"/>
@@ -93,7 +118,7 @@ document.querySelector('#app').innerHTML = `
       </div>
 
       <!-- Kanban Board -->
-      <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
         <!-- Pending Column -->
         <div class="bg-white/5 backdrop-blur-xl rounded-2xl border border-white/10 p-5">
           <div class="flex items-center justify-between mb-5">
@@ -105,6 +130,20 @@ document.querySelector('#app').innerHTML = `
           </div>
           <div id="pending-list" class="space-y-3 min-h-[200px]" data-status="pending">
             <!-- Pending tasks will be rendered here -->
+          </div>
+        </div>
+
+        <!-- Progress Column -->
+        <div class="bg-white/5 backdrop-blur-xl rounded-2xl border border-white/10 p-5">
+          <div class="flex items-center justify-between mb-5">
+            <div class="flex items-center gap-3">
+              <div class="w-3 h-3 rounded-full bg-primary-500"></div>
+              <h2 class="text-lg font-semibold text-white">Progress</h2>
+              <span id="progress-badge" class="bg-primary-500/20 text-primary-500 text-sm px-3 py-1 rounded-full">0</span>
+            </div>
+          </div>
+          <div id="progress-list" class="space-y-3 min-h-[200px]" data-status="progress">
+            <!-- Progress tasks will be rendered here -->
           </div>
         </div>
 
@@ -125,9 +164,57 @@ document.querySelector('#app').innerHTML = `
     </main>
 
     <!-- Footer -->
-    <footer class="border-t border-white/10 py-6 mt-12">
-      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
-        <p class="text-gray-400">Powered by <span class="text-cyan-400 font-semibold">Supabase</span></p>
+    <footer class="border-t border-white/10 py-10 mt-12 bg-gradient-to-r from-fuchsia-900/40 via-violet-900/40 to-cyan-900/40 backdrop-blur-md">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="rounded-2xl border border-white/15 bg-white/5 p-6 shadow-2xl">
+          <div class="flex flex-col md:flex-row items-center justify-between gap-5">
+            <div class="text-center md:text-left">
+              <p class="text-gray-200 text-sm">Created by</p>
+              <h3 class="text-xl font-bold text-white tracking-wide">Faizan Khalid</h3>
+              <div class="mt-2 inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white/10 border border-white/20">
+                <span class="text-purple-300">📞</span>
+                <span class="text-white font-medium">03029655325</span>
+              </div>
+            </div>
+
+            <div class="flex flex-wrap justify-center gap-3">
+              <a
+                href="https://portfolio-faizan-topaz.vercel.app/"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="px-4 py-2 rounded-xl bg-cyan-500/20 text-cyan-200 border border-cyan-300/30 hover:bg-cyan-500/30 transition-all text-sm font-semibold"
+              >
+                Portfolio
+              </a>
+              <a
+                href="https://github.com/faizankhalid1234"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="px-4 py-2 rounded-xl bg-slate-500/20 text-slate-100 border border-slate-300/30 hover:bg-slate-500/30 transition-all text-sm font-semibold"
+              >
+                GitHub
+              </a>
+              <a
+                href="https://www.linkedin.com/in/faizan-khalid-developerp/"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="px-4 py-2 rounded-xl bg-blue-500/20 text-blue-100 border border-blue-300/30 hover:bg-blue-500/30 transition-all text-sm font-semibold"
+              >
+                LinkedIn
+              </a>
+            </div>
+          </div>
+          <div class="mt-5 border-t border-white/10 pt-4">
+            <p class="text-sm text-white/80 text-center md:text-left">
+              What I develop:
+              <span class="text-cyan-200">Websites</span>,
+              <span class="text-violet-200">Web Apps</span>,
+              <span class="text-emerald-200">Admin Dashboards</span>,
+              <span class="text-amber-200">REST APIs</span> and
+              <span class="text-pink-200">Business Solutions</span>.
+            </p>
+          </div>
+        </div>
       </div>
     </footer>
 
@@ -157,6 +244,48 @@ document.querySelector('#app').innerHTML = `
       </div>
     </div>
 
+    <div id="toast-container" class="fixed top-4 right-4 z-[60] space-y-3"></div>
+
+    <div id="congrats-modal" class="fixed inset-0 z-[70] hidden">
+      <div class="absolute inset-0 bg-black/60 backdrop-blur-sm" onclick="closeCongratsModal()"></div>
+      <div class="flex items-center justify-center min-h-screen p-4">
+        <div class="relative w-full max-w-md rounded-3xl border border-white/20 bg-gradient-to-br from-emerald-500/30 via-cyan-500/20 to-purple-500/30 p-8 text-center shadow-2xl animate-modal">
+          <div class="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-white/20 text-3xl">
+            🎉
+          </div>
+          <h3 class="text-2xl font-bold text-white">Congratulations!</h3>
+          <p class="mt-2 text-sm text-white/80">Amazing work. Your task is now completed successfully.</p>
+          <button
+            onclick="closeCongratsModal()"
+            class="mt-6 w-full rounded-xl bg-white/20 px-5 py-3 font-semibold text-white transition-all hover:bg-white/30"
+          >
+            Awesome
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div id="records-modal" class="fixed inset-0 z-[80] hidden">
+      <div class="absolute inset-0 bg-black/60 backdrop-blur-sm" onclick="closeRecordsModal()"></div>
+      <div class="flex items-center justify-center min-h-screen p-4">
+        <div class="relative w-full max-w-2xl rounded-2xl border border-white/15 bg-slate-900/95 p-6 shadow-2xl animate-modal">
+          <div class="flex items-center justify-between mb-4">
+            <h3 class="text-xl font-bold text-white">Delete Records</h3>
+            <button onclick="closeRecordsModal()" class="text-gray-300 hover:text-white">✕</button>
+          </div>
+          <p class="text-sm text-gray-300 mb-4">Select tasks you want to delete.</p>
+          <div id="records-list" class="max-h-[45vh] overflow-auto space-y-2 pr-1"></div>
+          <div class="flex items-center justify-between mt-5">
+            <button onclick="toggleAllRecords(true)" class="text-xs px-3 py-2 rounded-lg bg-white/10 text-white hover:bg-white/20">Select All</button>
+            <div class="flex gap-2">
+              <button onclick="closeRecordsModal()" class="px-4 py-2 rounded-lg bg-white/10 text-white hover:bg-white/20">Cancel</button>
+              <button onclick="deleteSelectedRecords()" class="px-4 py-2 rounded-lg bg-red-500/80 text-white hover:bg-red-600">Delete Selected</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
     <!-- Image Viewer Modal -->
     <div id="image-modal" class="fixed inset-0 z-50 hidden">
       <div class="absolute inset-0 bg-black/90" onclick="closeImageModal()"></div>
@@ -169,18 +298,18 @@ document.querySelector('#app').innerHTML = `
           </button>
           <img id="modal-image" src="" alt="Uploaded file" class="max-h-[80vh] mx-auto rounded-xl shadow-2xl">
           <div class="flex justify-center gap-4 mt-6">
-            <button onclick="viewImage()" class="px-6 py-3 bg-gradient-to-r from-cyan-500 to-purple-500 text-white rounded-xl hover:opacity-90 transition-all flex items-center gap-2">
+            <button onclick="viewImage()" class="px-6 py-3 bg-gradient-to-r from-cyan-500 to-purple-500 text-white rounded-xl hover:opacity-90 transition-all flex items-center gap-2 shadow-lg shadow-cyan-500/30">
               <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/>
               </svg>
-              View My Pic
+              See My Pic
             </button>
-            <button onclick="downloadImage()" class="px-6 py-3 bg-white/10 text-white rounded-xl hover:bg-white/20 transition-all flex items-center gap-2">
+            <button onclick="downloadImage()" class="px-6 py-3 bg-white/10 text-white rounded-xl hover:bg-white/20 transition-all flex items-center gap-2 border border-white/20">
               <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/>
               </svg>
-              Download
+              Download My Pic
             </button>
           </div>
         </div>
@@ -191,31 +320,79 @@ document.querySelector('#app').innerHTML = `
 
 // Global variables for file handling
 let selectedFile = null;
+let selectedFilePreviewUrl = null;
 let currentImageUrl = null;
 let taskToDelete = null;
+let partySoundEnabled = true;
+
+window.showToast = function(message, type = 'info') {
+  const container = document.getElementById('toast-container');
+  if (!container) return;
+
+  const baseClass = 'px-4 py-3 rounded-xl text-sm text-white shadow-lg border backdrop-blur-md animate-modal';
+  const typeClass = {
+    success: 'bg-emerald-500/20 border-emerald-300/40',
+    error: 'bg-red-500/20 border-red-300/40',
+    info: 'bg-cyan-500/20 border-cyan-300/40'
+  }[type] || 'bg-cyan-500/20 border-cyan-300/40';
+
+  const toast = document.createElement('div');
+  toast.className = `${baseClass} ${typeClass}`;
+  toast.textContent = message;
+  container.appendChild(toast);
+
+  setTimeout(() => {
+    toast.remove();
+  }, 3200);
+};
+
+window.getSelectedFile = function() {
+  return selectedFile;
+};
+
+window.getSelectedFilePreviewUrl = function() {
+  return selectedFilePreviewUrl;
+};
 
 // File selection handler
 window.handleFileSelect = function(event) {
   const file = event.target.files[0];
   if (!file) return;
   
-  // Check file size (5MB = 5 * 1024 * 1024 bytes)
-  const maxSize = 5 * 1024 * 1024;
-  if (file.size > maxSize) {
-    alert('File size must be less than 5MB');
-    event.target.value = '';
-    return;
-  }
-  
   selectedFile = file;
+  if (file.type.startsWith('image/')) {
+    const reader = new FileReader();
+    reader.onload = () => {
+      selectedFilePreviewUrl = typeof reader.result === 'string' ? reader.result : null;
+      const previewImage = document.getElementById('file-preview-image');
+      if (previewImage && selectedFilePreviewUrl) {
+        previewImage.src = selectedFilePreviewUrl;
+        previewImage.classList.remove('hidden');
+      }
+    };
+    reader.readAsDataURL(file);
+  } else {
+    selectedFilePreviewUrl = null;
+  }
   document.getElementById('file-name').textContent = file.name;
+  const previewImage = document.getElementById('file-preview-image');
+  if (previewImage) {
+    previewImage.classList.add('hidden');
+    previewImage.src = '';
+  }
   document.getElementById('file-preview').classList.remove('hidden');
 };
 
 // Clear selected file
 window.clearFile = function() {
   selectedFile = null;
+  selectedFilePreviewUrl = null;
   document.getElementById('task-file').value = '';
+  const previewImage = document.getElementById('file-preview-image');
+  if (previewImage) {
+    previewImage.classList.add('hidden');
+    previewImage.src = '';
+  }
   document.getElementById('file-preview').classList.add('hidden');
 };
 
@@ -239,6 +416,102 @@ window.openImageModal = function(url) {
 
 window.closeImageModal = function() {
   document.getElementById('image-modal').classList.add('hidden');
+};
+
+window.showCongratsModal = function() {
+  const modal = document.getElementById('congrats-modal');
+  if (!modal) return;
+  modal.classList.remove('hidden');
+  clearTimeout(window._congratsTimerId);
+  window._congratsTimerId = setTimeout(() => {
+    window.closeCongratsModal?.();
+  }, 3200);
+  window.launchParty?.();
+};
+
+window.closeCongratsModal = function() {
+  const modal = document.getElementById('congrats-modal');
+  if (!modal) return;
+  modal.classList.add('hidden');
+};
+
+window.openRecordsModal = function() {
+  const modal = document.getElementById('records-modal');
+  if (!modal) return;
+  modal.classList.remove('hidden');
+};
+
+window.closeRecordsModal = function() {
+  const modal = document.getElementById('records-modal');
+  if (!modal) return;
+  modal.classList.add('hidden');
+};
+
+window.togglePartySound = function() {
+  partySoundEnabled = !partySoundEnabled;
+  const btn = document.getElementById('sound-toggle-btn');
+  if (btn) {
+    btn.textContent = partySoundEnabled ? '🔊 Sound On' : '🔇 Sound Off';
+  }
+  window.showToast?.(partySoundEnabled ? 'Party sound enabled' : 'Party sound muted', 'info');
+};
+
+window.launchParty = function() {
+  const colors = ['#22c55e', '#06b6d4', '#a855f7', '#eab308', '#f43f5e'];
+  const totalPieces = 90;
+
+  for (let i = 0; i < totalPieces; i += 1) {
+    const piece = document.createElement('span');
+    piece.style.position = 'fixed';
+    piece.style.left = `${Math.random() * 100}vw`;
+    piece.style.top = '-20px';
+    piece.style.width = `${6 + Math.random() * 8}px`;
+    piece.style.height = `${8 + Math.random() * 10}px`;
+    piece.style.background = colors[Math.floor(Math.random() * colors.length)];
+    piece.style.borderRadius = '2px';
+    piece.style.opacity = '0.95';
+    piece.style.pointerEvents = 'none';
+    piece.style.zIndex = '90';
+
+    const duration = 1500 + Math.random() * 1400;
+    const drift = (Math.random() - 0.5) * 220;
+    const rotate = Math.random() * 600;
+    piece.animate(
+      [
+        { transform: 'translate3d(0, 0, 0) rotate(0deg)', opacity: 1 },
+        { transform: `translate3d(${drift}px, 105vh, 0) rotate(${rotate}deg)`, opacity: 0.85 },
+        { transform: `translate3d(${drift * 1.2}px, 110vh, 0) rotate(${rotate + 180}deg)`, opacity: 0 }
+      ],
+      { duration, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'forwards' }
+    );
+
+    document.body.appendChild(piece);
+    setTimeout(() => piece.remove(), duration + 120);
+  }
+
+  if (!partySoundEnabled) return;
+  try {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return;
+    const ctx = new AudioCtx();
+    const notes = [523.25, 659.25, 783.99, 1046.5];
+    notes.forEach((freq, index) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.value = freq;
+      gain.gain.setValueAtTime(0.0001, ctx.currentTime + index * 0.11);
+      gain.gain.exponentialRampToValueAtTime(0.12, ctx.currentTime + index * 0.11 + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + index * 0.11 + 0.18);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(ctx.currentTime + index * 0.11);
+      osc.stop(ctx.currentTime + index * 0.11 + 0.2);
+    });
+    setTimeout(() => ctx.close().catch(() => {}), 1400);
+  } catch {
+    // ignore audio failures on restricted browsers
+  }
 };
 
 window.viewImage = function() {
@@ -273,4 +546,10 @@ window.confirmDelete = async function() {
 // Set up confirm delete button
 document.addEventListener('DOMContentLoaded', function() {
   document.getElementById('confirm-delete-btn').onclick = confirmDelete;
+  document.addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape') return;
+    window.closeImageModal?.();
+    window.closeDeleteModal?.();
+    window.closeCongratsModal?.();
+  });
 });

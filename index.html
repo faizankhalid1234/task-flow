@@ -6,26 +6,26 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     
     <!-- SEO Meta Tags -->
-    <title>TaskFlow - Modern Task Manager with Drag & Drop</title>
-    <meta name="description" content="TaskFlow is a modern task management app with drag & drop, file uploads (5MB), and Supabase backend. Organize your tasks efficiently." />
-    <meta name="keywords" content="task manager, todo app, drag drop, supabase, file upload, productivity" />
-    <meta name="author" content="TaskFlow" />
+    <title>TaskFlow by Faizan Khalid | SEO Friendly Task Manager</title>
+    <meta name="description" content="TaskFlow by Faizan Khalid is a modern task manager with Pending/Progress/Complete flow, image uploads, drag and drop, and Supabase backend." />
+    <meta name="keywords" content="Faizan Khalid, TaskFlow, task manager, kanban board, drag drop tasks, supabase app, PWA task app" />
+    <meta name="author" content="Faizan Khalid" />
     <meta name="robots" content="index, follow" />
-    <link rel="canonical" href="https://taskflow.app" />
+    <link rel="canonical" href="https://portfolio-faizan-topaz.vercel.app/" />
     
     <!-- Open Graph / Social Media -->
     <meta property="og:type" content="website" />
-    <meta property="og:title" content="TaskFlow - Modern Task Manager" />
-    <meta property="og:description" content="Organize your tasks with drag & drop, file uploads, and more." />
-    <meta property="og:image" content="/og-image.png" />
-    <meta property="og:url" content="https://taskflow.app" />
+    <meta property="og:title" content="TaskFlow by Faizan Khalid" />
+    <meta property="og:description" content="SEO friendly task manager with drag-drop workflow, image support, and PWA experience." />
+    <meta property="og:image" content="/icon-192.svg" />
+    <meta property="og:url" content="https://portfolio-faizan-topaz.vercel.app/" />
     <meta property="og:site_name" content="TaskFlow" />
     
     <!-- Twitter Card -->
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="TaskFlow - Modern Task Manager" />
-    <meta name="twitter:description" content="Organize your tasks with drag & drop, file uploads, and more." />
-    <meta name="twitter:image" content="/og-image.png" />
+    <meta name="twitter:title" content="TaskFlow by Faizan Khalid" />
+    <meta name="twitter:description" content="Modern task manager with drag and drop, uploads, and PWA support." />
+    <meta name="twitter:image" content="/icon-192.svg" />
     
     <!-- Theme Color -->
     <meta name="theme-color" content="#667eea" />
@@ -74,7 +74,8 @@
     
     <!-- PWA Manifest -->
     <link rel="manifest" href="/manifest.json" />
-    <link rel="apple-touch-icon" href="/icon-192.png" />
+    <link rel="apple-touch-icon" href="/icon-192.svg" />
+    <meta name="application-name" content="TaskFlow" />
     
     <!-- Preconnect to external resources -->
     <link rel="preconnect" href="https://cdn.tailwindcss.com" />
@@ -83,9 +84,19 @@
     <div id="app"></div>
     <script type="module" src="/src/main.js"></script>
     <script>
-      // Register Service Worker for PWA
+      // In localhost/dev, always remove service workers to avoid stale UI.
       if ('serviceWorker' in navigator) {
-        window.addEventListener('load', () => {
+        window.addEventListener('load', async () => {
+          const isLocalhost = ['localhost', '127.0.0.1'].includes(location.hostname);
+          if (isLocalhost) {
+            const regs = await navigator.serviceWorker.getRegistrations();
+            await Promise.all(regs.map((reg) => reg.unregister()));
+            if ('caches' in window) {
+              const keys = await caches.keys();
+              await Promise.all(keys.map((key) => caches.delete(key)));
+            }
+            return;
+          }
           navigator.serviceWorker.register('/sw.js').catch(() => {});
         });
       }

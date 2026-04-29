@@ -2,9 +2,200 @@ import supabase from './supabase-client.js';
 
 // Global state for tasks
 let allTasks = [];
+const LOCAL_STATUS_KEY = 'taskflow_status_map_v1';
+const LOCAL_FILE_KEY = 'taskflow_file_map_v1';
+const memoryFileMap = {};
+let storageUploadEnabled = true;
+let remoteTaskUpdateEnabled = true;
+let supportsFileColumns = true;
 
 // Storage bucket name - change if needed
-const STORAGE_BUCKET = 'faizan';
+const CONFIGURED_BUCKET = import.meta.env.VITE_SUPABASE_BUCKET || '';
+const STORAGE_BUCKETS = [CONFIGURED_BUCKET, 'faizan storage', 'faizan'].filter(Boolean);
+
+function readLocalMap(key) {
+  try {
+    return JSON.parse(localStorage.getItem(key) || '{}');
+  } catch {
+    return {};
+  }
+}
+
+function writeLocalMap(key, value) {
+  localStorage.setItem(key, JSON.stringify(value));
+}
+
+function getTaskStatus(task) {
+  const localStatus = readLocalMap(LOCAL_STATUS_KEY)[task.id];
+  if (localStatus) return localStatus;
+  return task.completed ? 'completed' : 'pending';
+}
+
+function setLocalTaskStatus(taskId, status) {
+  const map = readLocalMap(LOCAL_STATUS_KEY);
+  map[taskId] = status;
+  writeLocalMap(LOCAL_STATUS_KEY, map);
+}
+
+function setLocalTaskFile(taskId, filePayload) {
+  memoryFileMap[taskId] = filePayload;
+  const fileUrl = typeof filePayload.file_url === 'string' ? filePayload.file_url : '';
+  if (!fileUrl) return;
+
+  // Persist both remote URLs and data URLs so refresh keeps image preview.
+  // Skip blob URLs because they become invalid after page reload.
+  if (fileUrl.startsWith('blob:')) return;
+
+  const map = readLocalMap(LOCAL_FILE_KEY);
+  map[taskId] = filePayload;
+  try {
+    writeLocalMap(LOCAL_FILE_KEY, map);
+  } catch {
+    // Storage quota can fail for very large base64 images.
+    // Keep in-memory fallback so current session still works.
+  }
+}
+
+function getTaskFile(task) {
+  const fromDb = {
+    file_url: task.file_url || task.image_url || null,
+    file_name: task.file_name || task.image_name || null,
+    file_type: task.file_type || task.mime_type || null
+  };
+  if (fromDb.file_url && fromDb.file_name) return fromDb;
+  if (memoryFileMap[task.id]) return memoryFileMap[task.id];
+  const localFile = readLocalMap(LOCAL_FILE_KEY)[task.id];
+  if (localFile?.file_url?.startsWith('blob:')) return fromDb;
+  return localFile || fromDb;
+}
+
+function sanitizeFileName(name) {
+  return name.replace(/[^a-zA-Z0-9._-]/g, '_');
+}
+
+async function uploadTaskFile(file) {
+  if (!storageUploadEnabled) {
+    throw new Error('Storage upload disabled due to permission policy.');
+  }
+  const safeName = sanitizeFileName(file.name);
+  const path = `tasks/${Date.now()}-${Math.random().toString(36).slice(2)}-${safeName}`;
+
+  let lastError = null;
+  for (const bucketName of STORAGE_BUCKETS) {
+    const { error: uploadError } = await supabase
+      .storage
+      .from(bucketName)
+      .upload(path, file, {
+        cacheControl: '3600',
+        upsert: false
+      });
+
+    if (uploadError) {
+      const msg = uploadError.message || '';
+      if (msg.toLowerCase().includes('row-level security')) {
+        storageUploadEnabled = false;
+        throw new Error(msg);
+      }
+      lastError = uploadError;
+      continue;
+    }
+
+    const { data: publicData } = supabase
+      .storage
+      .from(bucketName)
+      .getPublicUrl(path);
+
+    return {
+      file_url: publicData.publicUrl,
+      file_name: file.name,
+      file_type: file.type || 'application/octet-stream'
+    };
+  }
+
+  throw new Error(lastError?.message || 'Upload failed. Check bucket name and storage policies.');
+}
+
+async function withTimeout(promise, ms, message) {
+  let timerId;
+  const timeoutPromise = new Promise((_, reject) => {
+    timerId = setTimeout(() => reject(new Error(message)), ms);
+  });
+  try {
+    return await Promise.race([promise, timeoutPromise]);
+  } finally {
+    clearTimeout(timerId);
+  }
+}
+
+async function uploadAndAttachInBackground(taskId, file) {
+  try {
+    if (!storageUploadEnabled) {
+      window.showToast?.('Image preview saved locally. Storage permission missing.', 'info');
+      return;
+    }
+    window.showToast?.('Uploading image in background...', 'info');
+    const filePayload = await withTimeout(
+      uploadTaskFile(file),
+      20000,
+      'Upload timeout. Please check your network or storage settings.'
+    );
+    if (!supportsFileColumns || !remoteTaskUpdateEnabled) {
+      setLocalTaskFile(taskId, filePayload);
+      window.showToast?.('Image preview saved (DB column/policy missing)', 'info');
+      return;
+    }
+
+    const { error: attachError } = await supabase
+      .from('tasks')
+      .update(filePayload)
+      .eq('id', taskId);
+
+    if (attachError) {
+      const msg = (attachError.message || '').toLowerCase();
+      if (msg.includes('column')) {
+        supportsFileColumns = false;
+      }
+      if (msg.includes('row-level security')) {
+        remoteTaskUpdateEnabled = false;
+      }
+      setLocalTaskFile(taskId, filePayload);
+    } else {
+      setLocalTaskFile(taskId, filePayload);
+    }
+
+    window.showToast?.('Image uploaded successfully', 'success');
+    loadTasks();
+  } catch (error) {
+    if ((error?.message || '').toLowerCase().includes('row-level security')) {
+      storageUploadEnabled = false;
+    }
+    window.showToast?.(`Task added, image failed: ${error.message}`, 'error');
+  }
+}
+
+async function updateTaskStatus(taskId, status) {
+  setLocalTaskStatus(taskId, status);
+  if (!remoteTaskUpdateEnabled) {
+    if (status === 'completed') window.showCongratsModal?.();
+    return;
+  }
+
+  const payload = {
+    completed: status === 'completed'
+  };
+  const { error } = await supabase.from('tasks').update(payload).eq('id', taskId);
+  if (error) {
+    const msg = (error.message || '').toLowerCase();
+    if (msg.includes('row-level security')) {
+      remoteTaskUpdateEnabled = false;
+    } else {
+      console.error('Status update failed:', error.message);
+    }
+  }
+  if (status === 'completed') {
+    window.showCongratsModal?.();
+  }
+}
 
 // Add Task
 document.addEventListener('submit', async (e) => {
@@ -20,7 +211,10 @@ document.addEventListener('submit', async (e) => {
     submitBtn.innerHTML = '<span>⏳</span> Saving...';
     submitBtn.disabled = true;
     
-    // Save task - only title and description
+    const selectedFile = window.getSelectedFile ? window.getSelectedFile() : null;
+    const selectedFilePreviewUrl = window.getSelectedFilePreviewUrl ? window.getSelectedFilePreviewUrl() : null;
+
+    // Save task first so user flow never blocks on upload
     const { data: taskData, error: taskError } = await supabase
       .from('tasks')
       .insert([{ 
@@ -38,15 +232,28 @@ document.addEventListener('submit', async (e) => {
     }
     
     console.log('Task saved:', taskData);
-    
+
     e.target.reset();
-    clearFile();
+    if (window.clearFile) window.clearFile();
     
     // Restore button
     submitBtn.innerHTML = originalText;
     submitBtn.disabled = false;
     
+    window.showToast?.('Task added successfully', 'success');
+    if (selectedFile && taskData?.[0]?.id) {
+      setLocalTaskFile(taskData[0].id, {
+        file_url: selectedFilePreviewUrl || '',
+        file_name: selectedFile.name,
+        file_type: selectedFile.type || 'application/octet-stream'
+      });
+    }
     loadTasks();
+
+    // Upload file in background so task creation never feels stuck
+    if (selectedFile && taskData?.[0]?.id) {
+      uploadAndAttachInBackground(taskData[0].id, selectedFile);
+    }
   }
 });
 
@@ -66,29 +273,97 @@ window.confirmDelete = async function() {
 
 // Approve Task (mark as complete)
 window.approveTask = async (id) => {
-  await supabase.from('tasks').update({ completed: true }).eq('id', id);
+  await updateTaskStatus(id, 'completed');
   loadTasks();
 };
 
 // Move task back to pending
 window.moveToPending = async (id) => {
-  await supabase.from('tasks').update({ completed: false }).eq('id', id);
+  await updateTaskStatus(id, 'pending');
+  loadTasks();
+};
+
+window.moveToProgress = async (id) => {
+  await updateTaskStatus(id, 'progress');
+  loadTasks();
+};
+
+window.completeAllTasks = async () => {
+  const pendingOrProgress = allTasks.filter((task) => getTaskStatus(task) !== 'completed');
+  if (!pendingOrProgress.length) {
+    window.showToast?.('No pending/progress tasks to complete', 'info');
+    return;
+  }
+
+  const ids = pendingOrProgress.map((task) => task.id);
+  await supabase.from('tasks').update({ completed: true }).in('id', ids);
+  ids.forEach((id) => setLocalTaskStatus(id, 'completed'));
+  window.showCongratsModal?.();
+  window.showToast?.('All tasks moved to complete', 'success');
+  loadTasks();
+};
+
+window.deleteMyRecords = async () => {
+  if (!allTasks.length) {
+    window.showToast?.('No records to delete', 'info');
+    return;
+  }
+  const list = document.getElementById('records-list');
+  if (!list) return;
+  list.innerHTML = allTasks.map((task) => `
+    <label class="flex items-start gap-3 p-3 rounded-lg border border-white/10 bg-white/5">
+      <input type="checkbox" class="record-check mt-1" value="${task.id}" />
+      <div class="min-w-0">
+        <p class="text-white text-sm font-semibold truncate">${escapeHtml(task.title)}</p>
+        <p class="text-xs text-gray-400 truncate">${escapeHtml(task.description || 'No description')}</p>
+      </div>
+    </label>
+  `).join('');
+  window.openRecordsModal?.();
+};
+
+window.toggleAllRecords = function(checked) {
+  document.querySelectorAll('.record-check').forEach((item) => {
+    item.checked = checked;
+  });
+};
+
+window.deleteSelectedRecords = async () => {
+  const checked = [...document.querySelectorAll('.record-check:checked')];
+  if (!checked.length) {
+    window.showToast?.('Select at least one record', 'info');
+    return;
+  }
+
+  const ids = checked.map((item) => Number(item.value));
+  const { error } = await supabase.from('tasks').delete().in('id', ids);
+  if (error) {
+    window.showToast?.(`Delete failed: ${error.message}`, 'error');
+    return;
+  }
+  window.showToast?.('Selected records deleted', 'success');
+  window.closeRecordsModal?.();
   loadTasks();
 };
 
 // Update task counts
 function updateCounts() {
-  const pending = allTasks.filter(t => !t.completed);
-  const completed = allTasks.filter(t => t.completed);
+  const pending = allTasks.filter(t => getTaskStatus(t) === 'pending');
+  const progress = allTasks.filter(t => getTaskStatus(t) === 'progress');
+  const completed = allTasks.filter(t => getTaskStatus(t) === 'completed');
   
   const pendingCount = document.getElementById('pending-count');
+  const progressCount = document.getElementById('progress-count');
   const completedCount = document.getElementById('completed-count');
   const pendingBadge = document.getElementById('pending-badge');
+  const progressBadge = document.getElementById('progress-badge');
   const completedBadge = document.getElementById('completed-badge');
   
   if (pendingCount) pendingCount.textContent = pending.length;
+  if (progressCount) progressCount.textContent = progress.length;
   if (completedCount) completedCount.textContent = completed.length;
   if (pendingBadge) pendingBadge.textContent = pending.length;
+  if (progressBadge) progressBadge.textContent = progress.length;
   if (completedBadge) completedBadge.textContent = completed.length;
 }
 
@@ -110,44 +385,53 @@ function getFileIcon(fileType) {
 
 // Create task card HTML
 function createTaskCard(task) {
-  const isCompleted = task.completed;
-  const statusClass = isCompleted 
-    ? 'bg-completed-500/20 border-completed-500/30 hover:border-completed-500/50' 
-    : 'bg-white/5 border-white/10 hover:border-pending-500/50';
+  const status = getTaskStatus(task);
+  const isCompleted = status === 'completed';
+  const isProgress = status === 'progress';
+  const statusClass = isCompleted
+    ? 'bg-completed-500/20 border-completed-500/30 hover:border-completed-500/50'
+    : isProgress
+      ? 'bg-primary-500/10 border-primary-500/30 hover:border-primary-500/50'
+      : 'bg-white/5 border-white/10 hover:border-pending-500/50';
   
-  const icon = isCompleted ? '✓' : '⏳';
-  const iconBg = isCompleted ? 'bg-completed-500' : 'bg-pending-500';
-  const iconColor = isCompleted ? 'text-completed-500' : 'text-pending-500';
+  const icon = isCompleted ? '✓' : isProgress ? '🚀' : '⏳';
+  const iconBg = isCompleted ? 'bg-completed-500' : isProgress ? 'bg-primary-500' : 'bg-pending-500';
+  const iconColor = isCompleted ? 'text-completed-500' : isProgress ? 'text-primary-500' : 'text-pending-500';
   
   const badge = isCompleted
     ? '<span class="text-xs bg-completed-500/20 text-completed-500 px-2 py-1 rounded-full">Completed</span>'
-    : '<span class="text-xs bg-pending-500/20 text-pending-500 px-2 py-1 rounded-full">Pending</span>';
+    : isProgress
+      ? '<span class="text-xs bg-primary-500/20 text-primary-500 px-2 py-1 rounded-full">Progress</span>'
+      : '<span class="text-xs bg-pending-500/20 text-pending-500 px-2 py-1 rounded-full">Pending</span>';
   
   const actionButton = isCompleted
-    ? `<button onclick="moveToPending(${task.id})" class="text-xs text-gray-400 hover:text-pending-500 transition-colors">← Move to Pending</button>`
-    : `<button onclick="approveTask(${task.id})" class="text-xs text-completed-500 hover:text-completed-400 transition-colors">✓ Approve</button>`;
+    ? `<button onclick="moveToProgress(${task.id})" class="text-xs text-primary-500 hover:text-primary-100 transition-colors">← Move to Progress</button>`
+    : isProgress
+      ? `<button onclick="approveTask(${task.id})" class="text-xs text-completed-500 hover:text-completed-400 transition-colors">✓ Move to Complete</button>`
+      : `<button onclick="moveToProgress(${task.id})" class="text-xs text-primary-500 hover:text-primary-100 transition-colors">→ Move to Progress</button>`;
   
   // File attachment section
+  const taskFile = getTaskFile(task);
   let fileSection = '';
-  if (task.file_url && task.file_name) {
-    const isImage = task.file_type?.startsWith('image/');
+  if (taskFile.file_url && taskFile.file_name) {
+    const isImage = taskFile.file_type?.startsWith('image/');
     fileSection = `
       <div class="mt-3 pt-3 border-t border-white/10">
         <div class="flex items-center gap-2">
-          ${getFileIcon(task.file_type)}
-          <span class="text-sm text-gray-400 truncate flex-1">${task.file_name}</span>
+          ${getFileIcon(taskFile.file_type)}
+          <span class="text-sm text-gray-400 truncate flex-1">${taskFile.file_name}</span>
           ${isImage ? `
-            <button onclick="openImageModal('${task.file_url}')" class="text-xs text-cyan-400 hover:text-cyan-300 transition-colors">
-              View
+            <button onclick="openImageModal('${taskFile.file_url}')" class="text-xs text-cyan-400 hover:text-cyan-300 transition-colors">
+              See My Pic
             </button>
           ` : ''}
-          <a href="${task.file_url}" download="${task.file_name}" class="text-xs text-gray-400 hover:text-white transition-colors">
-            Download
+          <a href="${taskFile.file_url}" download="${taskFile.file_name}" class="text-xs text-gray-400 hover:text-white transition-colors">
+            Download My Pic
           </a>
         </div>
         ${isImage ? `
-          <div class="mt-2 rounded-lg overflow-hidden border border-white/10">
-            <img src="${task.file_url}" alt="${task.file_name}" class="w-full h-32 object-cover cursor-pointer" onclick="openImageModal('${task.file_url}')">
+          <div class="mt-2 rounded-lg overflow-hidden border border-white/10 bg-black/20 p-2">
+            <img src="${taskFile.file_url}" alt="${taskFile.file_name}" class="w-full max-h-72 object-contain rounded-md cursor-pointer" onclick="openImageModal('${taskFile.file_url}')">
           </div>
         ` : ''}
       </div>
@@ -158,7 +442,7 @@ function createTaskCard(task) {
     <div class="task-card bg-white/5 backdrop-blur-xl rounded-xl border ${statusClass} p-4 cursor-grab active:cursor-grabbing transition-all hover:shadow-lg hover:shadow-black/20 group" 
          draggable="true" 
          data-id="${task.id}"
-         data-completed="${isCompleted}">
+         data-status="${status}">
       <div class="flex items-start gap-3">
         <div class="w-8 h-8 ${iconBg} rounded-lg flex items-center justify-center flex-shrink-0 ${iconColor} font-bold">
           ${icon}
@@ -185,20 +469,26 @@ function createTaskCard(task) {
 // Render tasks in columns
 function renderTasks() {
   const pendingList = document.getElementById('pending-list');
+  const progressList = document.getElementById('progress-list');
   const completedList = document.getElementById('completed-list');
   
-  if (!pendingList || !completedList) return;
+  if (!pendingList || !progressList || !completedList) return;
   
-  const pending = allTasks.filter(t => !t.completed);
-  const completed = allTasks.filter(t => t.completed);
+  const pending = allTasks.filter(t => getTaskStatus(t) === 'pending');
+  const progress = allTasks.filter(t => getTaskStatus(t) === 'progress');
+  const completed = allTasks.filter(t => getTaskStatus(t) === 'completed');
   
   pendingList.innerHTML = pending.length > 0 
     ? pending.map(createTaskCard).join('') 
-    : '<div class="text-center py-8 text-gray-500">No pending tasks</div>';
+    : '<div class="text-center py-8 text-gray-500">No pending tasks yet. Add one and start moving forward.</div>';
+
+  progressList.innerHTML = progress.length > 0
+    ? progress.map(createTaskCard).join('')
+    : '<div class="text-center py-8 text-gray-500">No tasks in progress. Drag a pending task here.</div>';
   
   completedList.innerHTML = completed.length > 0 
     ? completed.map(createTaskCard).join('') 
-    : '<div class="text-center py-8 text-gray-500">No completed tasks</div>';
+    : '<div class="text-center py-8 text-gray-500">No completed tasks yet. Finish one to celebrate.</div>';
   
   // Setup drag and drop
   setupDragAndDrop();
@@ -207,9 +497,10 @@ function renderTasks() {
 // Setup drag and drop functionality
 function setupDragAndDrop() {
   const pendingList = document.getElementById('pending-list');
+  const progressList = document.getElementById('progress-list');
   const completedList = document.getElementById('completed-list');
   
-  [pendingList, completedList].forEach(list => {
+  [pendingList, progressList, completedList].forEach(list => {
     if (!list) return;
     
     list.addEventListener('dragstart', handleDragStart);
@@ -222,8 +513,9 @@ function setupDragAndDrop() {
 let draggedItem = null;
 
 function handleDragStart(e) {
-  draggedItem = e.target;
-  e.target.classList.add('opacity-50');
+  draggedItem = e.target.closest('.task-card');
+  if (!draggedItem) return;
+  draggedItem.classList.add('opacity-50');
   e.dataTransfer.effectAllowed = 'move';
 }
 
@@ -241,12 +533,11 @@ async function handleDrop(e) {
   if (!draggedItem) return;
   
   const taskId = parseInt(draggedItem.dataset.id);
-  const currentCompleted = draggedItem.dataset.completed === 'true';
-  const shouldBeCompleted = targetStatus === 'completed';
+  const currentStatus = draggedItem.dataset.status;
   
   // Only update if status actually changed
-  if (currentCompleted !== shouldBeCompleted) {
-    await supabase.from('tasks').update({ completed: shouldBeCompleted }).eq('id', taskId);
+  if (currentStatus !== targetStatus) {
+    await updateTaskStatus(taskId, targetStatus);
     loadTasks();
   }
   
@@ -254,7 +545,8 @@ async function handleDrop(e) {
 }
 
 function handleDragEnd(e) {
-  e.target.classList.remove('opacity-50');
+  const card = e.target.closest('.task-card');
+  if (card) card.classList.remove('opacity-50');
   draggedItem = null;
 }
 
