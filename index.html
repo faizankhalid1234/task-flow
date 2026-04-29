@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    
+    <!-- SEO Meta Tags -->
+    <title>TaskFlow - Modern Task Manager with Drag & Drop</title>
+    <meta name="description" content="TaskFlow is a modern task management app with drag & drop, file uploads (5MB), and Supabase backend. Organize your tasks efficiently." />
+    <meta name="keywords" content="task manager, todo app, drag drop, supabase, file upload, productivity" />
+    <meta name="author" content="TaskFlow" />
+    <meta name="robots" content="index, follow" />
+    <link rel="canonical" href="https://taskflow.app" />
+    
+    <!-- Open Graph / Social Media -->
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="TaskFlow - Modern Task Manager" />
+    <meta property="og:description" content="Organize your tasks with drag & drop, file uploads, and more." />
+    <meta property="og:image" content="/og-image.png" />
+    <meta property="og:url" content="https://taskflow.app" />
+    <meta property="og:site_name" content="TaskFlow" />
+    
+    <!-- Twitter Card -->
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="TaskFlow - Modern Task Manager" />
+    <meta name="twitter:description" content="Organize your tasks with drag & drop, file uploads, and more." />
+    <meta name="twitter:image" content="/og-image.png" />
+    
+    <!-- Theme Color -->
+    <meta name="theme-color" content="#667eea" />
+    <meta name="msapplication-TileColor" content="#667eea" />
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+      tailwind.config = {
+        theme: {
+          extend: {
+            colors: {
+              primary: {
+                50: '#f0f9ff',
+                100: '#e0f2fe',
+                500: '#0ea5e9',
+                600: '#0284c7',
+                700: '#0369a1',
+              },
+              pending: {
+                50: '#fefce8',
+                100: '#fef9c3',
+                500: '#eab308',
+                600: '#ca8a04',
+              },
+              completed: {
+                50: '#f0fdf4',
+                100: '#dcfce7',
+                500: '#22c55e',
+                600: '#16a34a',
+              }
+            },
+            animation: {
+              'modal': 'modal 0.3s ease-out',
+            },
+            keyframes: {
+              modal: {
+                '0%': { opacity: '0', transform: 'scale(0.95)' },
+                '100%': { opacity: '1', transform: 'scale(1)' },
+              }
+            }
+          }
+        }
+      }
+    </script>
+    
+    <!-- PWA Manifest -->
+    <link rel="manifest" href="/manifest.json" />
+    <link rel="apple-touch-icon" href="/icon-192.png" />
+    
+    <!-- Preconnect to external resources -->
+    <link rel="preconnect" href="https://cdn.tailwindcss.com" />
+  </head>
+  <body class="bg-gray-50 min-h-screen">
+    <div id="app"></div>
+    <script type="module" src="/src/main.js"></script>
+    <script>
+      // Register Service Worker for PWA
+      if ('serviceWorker' in navigator) {
+        window.addEventListener('load', () => {
+          navigator.serviceWorker.register('/sw.js').catch(() => {});
+        });
+      }
+    </script>
+  </body>
+</html>
