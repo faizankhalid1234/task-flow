@@ -119,12 +119,12 @@ document.querySelector('#app').innerHTML = `
 
       <!-- Kanban Board -->
       <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
-        <!-- Pending Column -->
+        <!-- Task column (new tasks land here) -->
         <div class="bg-white/5 backdrop-blur-xl rounded-2xl border border-white/10 p-5">
           <div class="flex items-center justify-between mb-5">
             <div class="flex items-center gap-3">
               <div class="w-3 h-3 rounded-full bg-pending-500"></div>
-              <h2 class="text-lg font-semibold text-white">Pending</h2>
+              <h2 class="text-lg font-semibold text-white">Task</h2>
               <span id="pending-badge" class="bg-pending-500/20 text-pending-500 text-sm px-3 py-1 rounded-full">0</span>
             </div>
           </div>

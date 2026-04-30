@@ -291,7 +291,7 @@ window.moveToProgress = async (id) => {
 window.completeAllTasks = async () => {
   const pendingOrProgress = allTasks.filter((task) => getTaskStatus(task) !== 'completed');
   if (!pendingOrProgress.length) {
-    window.showToast?.('No pending/progress tasks to complete', 'info');
+    window.showToast?.('No task or progress items to complete', 'info');
     return;
   }
 
@@ -402,7 +402,7 @@ function createTaskCard(task) {
     ? '<span class="text-xs bg-completed-500/20 text-completed-500 px-2 py-1 rounded-full">Completed</span>'
     : isProgress
       ? '<span class="text-xs bg-primary-500/20 text-primary-500 px-2 py-1 rounded-full">Progress</span>'
-      : '<span class="text-xs bg-pending-500/20 text-pending-500 px-2 py-1 rounded-full">Pending</span>';
+      : '<span class="text-xs bg-pending-500/20 text-pending-500 px-2 py-1 rounded-full">Task</span>';
   
   const actionButton = isCompleted
     ? `<button onclick="moveToProgress(${task.id})" class="text-xs text-primary-500 hover:text-primary-100 transition-colors">← Move to Progress</button>`
@@ -480,11 +480,11 @@ function renderTasks() {
   
   pendingList.innerHTML = pending.length > 0 
     ? pending.map(createTaskCard).join('') 
-    : '<div class="text-center py-8 text-gray-500">No pending tasks yet. Add one and start moving forward.</div>';
+    : '<div class="text-center py-8 text-gray-500">No tasks yet. Add one and start moving forward.</div>';
 
   progressList.innerHTML = progress.length > 0
     ? progress.map(createTaskCard).join('')
-    : '<div class="text-center py-8 text-gray-500">No tasks in progress. Drag a pending task here.</div>';
+    : '<div class="text-center py-8 text-gray-500">No tasks in progress. Drag a task from the Task column here.</div>';
   
   completedList.innerHTML = completed.length > 0 
     ? completed.map(createTaskCard).join('') 
@@ -568,4 +568,4 @@ async function loadTasks() {
 }
 
 // Initial load
-document.addEventListener('DOMContentLoaded', loadTasks)
+document.addEventListener('DOMContentLoaded', loadTasks);
