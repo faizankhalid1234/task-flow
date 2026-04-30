@@ -214,6 +214,33 @@ document.querySelector('#app').innerHTML = `
               <span class="text-pink-200">Business Solutions</span>.
             </p>
           </div>
+          <div class="mt-5 grid grid-cols-1 md:grid-cols-3 gap-3">
+            <a
+              href="mailto:fk5095129@gmail.com"
+              class="text-center px-4 py-3 rounded-xl bg-white/10 border border-white/20 text-white text-sm hover:bg-white/20 transition-all"
+            >
+              📧 fk5095129@gmail.com
+            </a>
+            <a
+              href="tel:03029655325"
+              class="text-center px-4 py-3 rounded-xl bg-white/10 border border-white/20 text-white text-sm hover:bg-white/20 transition-all"
+            >
+              📱 Call Now
+            </a>
+            <a
+              href="https://portfolio-faizan-topaz.vercel.app/"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="text-center px-4 py-3 rounded-xl bg-white/10 border border-white/20 text-white text-sm hover:bg-white/20 transition-all"
+            >
+              🚀 Hire Me
+            </a>
+          </div>
+          <div class="mt-4 flex flex-wrap items-center justify-center md:justify-between gap-2 text-xs text-white/70 border-t border-white/10 pt-4">
+            <span>Available for freelance projects</span>
+            <span>Built with Supabase + Vite + Tailwind</span>
+            <span>© 2026 Faizan Khalid</span>
+          </div>
         </div>
       </div>
     </footer>
@@ -286,7 +313,7 @@ document.querySelector('#app').innerHTML = `
       </div>
     </div>
 
-    <!-- Image Viewer Modal -->
+    <!-- File Viewer Modal -->
     <div id="image-modal" class="fixed inset-0 z-50 hidden">
       <div class="absolute inset-0 bg-black/90" onclick="closeImageModal()"></div>
       <div class="flex items-center justify-center min-h-screen p-4">
@@ -296,7 +323,9 @@ document.querySelector('#app').innerHTML = `
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
             </svg>
           </button>
+          <p id="modal-file-name" class="text-center text-white/90 mb-3 font-medium"></p>
           <img id="modal-image" src="" alt="Uploaded file" class="max-h-[80vh] mx-auto rounded-xl shadow-2xl">
+          <iframe id="modal-pdf" title="PDF preview" class="hidden w-full h-[75vh] rounded-xl bg-white"></iframe>
           <div class="flex justify-center gap-4 mt-6">
             <button onclick="viewImage()" class="px-6 py-3 bg-gradient-to-r from-cyan-500 to-purple-500 text-white rounded-xl hover:opacity-90 transition-all flex items-center gap-2 shadow-lg shadow-cyan-500/30">
               <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -322,6 +351,8 @@ document.querySelector('#app').innerHTML = `
 let selectedFile = null;
 let selectedFilePreviewUrl = null;
 let currentImageUrl = null;
+let currentFileName = '';
+let currentFileType = '';
 let taskToDelete = null;
 let partySoundEnabled = true;
 
@@ -408,13 +439,35 @@ window.closeDeleteModal = function() {
 };
 
 // Image modal functions
-window.openImageModal = function(url) {
+window.openImageModal = function(url, fileType = '', fileName = '') {
   currentImageUrl = url;
-  document.getElementById('modal-image').src = url;
+  currentFileType = fileType || '';
+  currentFileName = fileName || '';
+  const isPdf = currentFileType === 'application/pdf' || currentImageUrl.toLowerCase().endsWith('.pdf');
+
+  const modalFileName = document.getElementById('modal-file-name');
+  const modalImage = document.getElementById('modal-image');
+  const modalPdf = document.getElementById('modal-pdf');
+  if (modalFileName) modalFileName.textContent = currentFileName || 'Preview';
+
+  if (modalImage && modalPdf) {
+    if (isPdf) {
+      modalImage.classList.add('hidden');
+      modalPdf.classList.remove('hidden');
+      modalPdf.src = `${currentImageUrl}#view=FitH`;
+    } else {
+      modalPdf.classList.add('hidden');
+      modalPdf.src = '';
+      modalImage.classList.remove('hidden');
+      modalImage.src = currentImageUrl;
+    }
+  }
   document.getElementById('image-modal').classList.remove('hidden');
 };
 
 window.closeImageModal = function() {
+  const modalPdf = document.getElementById('modal-pdf');
+  if (modalPdf) modalPdf.src = '';
   document.getElementById('image-modal').classList.add('hidden');
 };
 
@@ -524,7 +577,7 @@ window.downloadImage = function() {
   if (currentImageUrl) {
     const link = document.createElement('a');
     link.href = currentImageUrl;
-    link.download = currentImageUrl.split('/').pop();
+    link.download = currentFileName || currentImageUrl.split('/').pop();
     link.click();
   }
 };

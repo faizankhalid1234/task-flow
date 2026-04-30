@@ -7,7 +7,8 @@ const LOCAL_FILE_KEY = 'taskflow_file_map_v1';
 const memoryFileMap = {};
 let storageUploadEnabled = true;
 let remoteTaskUpdateEnabled = true;
-let supportsFileColumns = true;
+// Your current tasks table doesn't include file columns, so keep DB attach off by default.
+let supportsFileColumns = false;
 
 // Storage bucket name - change if needed
 const CONFIGURED_BUCKET = import.meta.env.VITE_SUPABASE_BUCKET || '';
@@ -415,23 +416,34 @@ function createTaskCard(task) {
   let fileSection = '';
   if (taskFile.file_url && taskFile.file_name) {
     const isImage = taskFile.file_type?.startsWith('image/');
+    const isPdf = taskFile.file_type === 'application/pdf' || taskFile.file_name.toLowerCase().endsWith('.pdf');
+    const canPreviewInModal = isImage || isPdf;
+    const encodedUrl = encodeURIComponent(taskFile.file_url);
+    const encodedType = encodeURIComponent(taskFile.file_type || '');
+    const encodedName = encodeURIComponent(taskFile.file_name || '');
     fileSection = `
       <div class="mt-3 pt-3 border-t border-white/10">
         <div class="flex items-center gap-2">
           ${getFileIcon(taskFile.file_type)}
           <span class="text-sm text-gray-400 truncate flex-1">${taskFile.file_name}</span>
-          ${isImage ? `
-            <button onclick="openImageModal('${taskFile.file_url}')" class="text-xs text-cyan-400 hover:text-cyan-300 transition-colors">
-              See My Pic
+          ${canPreviewInModal ? `
+            <button onclick="openImageModal(decodeURIComponent('${encodedUrl}'), decodeURIComponent('${encodedType}'), decodeURIComponent('${encodedName}'))" class="text-xs text-cyan-400 hover:text-cyan-300 transition-colors">
+              ${isPdf ? 'See PDF' : 'See My Pic'}
             </button>
           ` : ''}
           <a href="${taskFile.file_url}" download="${taskFile.file_name}" class="text-xs text-gray-400 hover:text-white transition-colors">
-            Download My Pic
+            Download File
           </a>
         </div>
         ${isImage ? `
           <div class="mt-2 rounded-lg overflow-hidden border border-white/10 bg-black/20 p-2">
-            <img src="${taskFile.file_url}" alt="${taskFile.file_name}" class="w-full max-h-72 object-contain rounded-md cursor-pointer" onclick="openImageModal('${taskFile.file_url}')">
+            <img src="${taskFile.file_url}" alt="${taskFile.file_name}" class="w-full max-h-72 object-contain rounded-md cursor-pointer" onclick="openImageModal(decodeURIComponent('${encodedUrl}'), decodeURIComponent('${encodedType}'), decodeURIComponent('${encodedName}'))">
+          </div>
+        ` : isPdf ? `
+          <div class="mt-2 rounded-lg overflow-hidden border border-white/10 bg-black/20 p-2">
+            <button onclick="openImageModal(decodeURIComponent('${encodedUrl}'), decodeURIComponent('${encodedType}'), decodeURIComponent('${encodedName}'))" class="w-full py-3 rounded-lg bg-white/10 hover:bg-white/20 text-white text-sm transition-all">
+              Preview PDF
+            </button>
           </div>
         ` : ''}
       </div>
